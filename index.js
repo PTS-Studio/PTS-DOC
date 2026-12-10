@@ -1,216 +1,145 @@
-/* =========================================================
-   НАСТРОЙКИ
-   ========================================================= */
-const BASE_PATH = "documentation/helpdesc/";
+// Собираем адрес по частям, чтобы он гарантированно вел на raw-файлы вашего репозитория
+const REPO_BASE_URL = [
+    "https://raw",
+    ".githubusercontent.com",
+    "/PTS-Studio/PTS-DOC/main/"
+].join("");
 
-/* =========================================================
-   ДЕРЕВО ДОКУМЕНТАЦИИ
-   file   — путь к .md (без BASE_PATH)
-   anchor — id заголовка внутри файла (#about и т.п.), опционально
-   ========================================================= */
-const TREE = [
-  {
-    title: "О системе",
-    children: [
-      { title: "О программе",              file: "1_intro.md",     anchor: "about" },
-      { title: "Назначение и возможности", file: "1_intro.md",     anchor: "features" },
-      { title: "Целевая аудитория",        file: "1_intro.md",     anchor: "audience" },
-      { title: "Глоссарий",                file: "1_intro.md",     anchor: "glossary" },
-      { title: "Системные требования",     file: "1_intro.md",     anchor: "requirements" }
-    ]
-  },
-  {
-    title: "Настройка системы",
-    children: [
-      { title: "Установка системы", file: "2_customize.md", anchor: "install" },
-      { title: "Настройка системы", file: "2_customize.md", anchor: "configure" }
-    ]
-  },
-  {
-    title: "Начало работы",
-    children: [
-      { title: "Работа с пользователями", file: "3_startwork/users.md" },
-      { title: "Работа с аналитикой",     file: "3_startwork/analytics.md" },
-      { title: "Работа с заявками",       file: "3_startwork/requests.md" }
-    ]
-  },
-  {
-    title: "Поддержка и обновления",
-    children: [
-      { title: "Обновления",              file: "4_support.md", anchor: "updates" },
-      { title: "Будущие обновления",      file: "4_support.md", anchor: "roadmap" },
-      { title: "Частые ошибки и решения", file: "4_support.md", anchor: "troubleshooting" }
-    ]
-  }
+// Структура дерева документации под ваши стили .tree из index.css
+const DOCS_TREE = [
+    { title: "1. О системе", path: "documentation/PTS-HELP/1_intro.md" },
+    { title: "2. Настройка", path: "documentation/PTS-HELP/2_customize.md" },
+    {
+        title: "3. Начало работы",
+        children: [
+            { title: "Аналитика", path: "documentation/PTS-HELP/3_startwork/analytics.md" },
+            { title: "Заявки", path: "documentation/PTS-HELP/3_startwork/requests.md" }
+        ]
+    },
+    { title: "4. Поддержка", path: "documentation/PTS-HELP/4_support.md" }
 ];
 
-/* =========================================================
-   DOM-элементы
-   ========================================================= */
-const treeEl = document.getElementById("tree");
-const contentEl = document.getElementById("content");
-const tocEl = document.getElementById("toc");
+// Загрузка Markdown-файла
+async function loadDocument(relativePath) {
+    const contentContainer = document.querySelector(".content") || document.getElementById("content");
+    const cleanPath = relativePath.replace(/^\/+/, "");
+    const fullUrl = REPO_BASE_URL + cleanPath;
 
-/* =========================================================
-   ПОСТРОЕНИЕ ДЕРЕВА
-   ========================================================= */
-function buildTree(items, parentUl) {
-  items.forEach(item => {
-    const li = document.createElement("li");
-    const hasChildren = item.children && item.children.length > 0;
-    if (!hasChildren) li.classList.add("leaf");
+    contentContainer.innerHTML = `<p class="empty">Загрузка...</p>`;
 
-    const node = document.createElement("div");
-    node.className = "node";
-
-    const toggle = document.createElement("span");
-    toggle.className = "toggle";
-    toggle.textContent = "▶";
-
-    const label = document.createElement("span");
-    label.textContent = item.title;
-
-    node.append(toggle, label);
-    li.appendChild(node);
-
-    if (hasChildren) {
-      const subUl = document.createElement("ul");
-      buildTree(item.children, subUl);
-      li.appendChild(subUl);
-
-      toggle.addEventListener("click", (e) => {
-        e.stopPropagation();
-        const collapsed = subUl.classList.toggle("collapsed");
-        toggle.classList.toggle("open", !collapsed);
-      });
-    }
-
-    if (item.file) {
-      node.addEventListener("click", () => {
-        document.querySelectorAll(".node.active")
-                .forEach(n => n.classList.remove("active"));
-        node.classList.add("active");
-        loadPage(item);
-      });
-    }
-
-    parentUl.appendChild(li);
-  });
-}
-
-/* =========================================================
-   ЗАГРУЗКА СТРАНИЦЫ
-   ========================================================= */
-async function loadPage(item) {
-  contentEl.innerHTML = "<p>Загрузка…</p>";
-  tocEl.innerHTML = "";
-
-  try {
-    const url = BASE_PATH + item.file;
-    const res = await fetch(url);
-    if (!res.ok) throw new Error(`${res.status} ${res.statusText} — ${url}`);
-    const md = await res.text();
-
-    // Рендер Markdown
-    contentEl.innerHTML = marked.parse(md);
-    contentEl.scrollTop = 0;
-
-    // Проставляем id заголовкам, если их нет
-    contentEl.querySelectorAll("h1, h2, h3").forEach(h => {
-      if (!h.id) h.id = slugify(h.textContent);
-    });
-
-    // Строим правый TOC
-    const headings = contentEl.querySelectorAll("h1, h2, h3");
-    buildToc(headings);
-
-    // Scrollspy
-    initScrollSpy(headings);
-
-    // Прокрутка к нужному якорю (если задан)
-    if (item.anchor) {
-      const target = document.getElementById(item.anchor);
-      if (target) {
-        // небольшая задержка, чтобы DOM успел отрисоваться
-        setTimeout(() => {
-          target.scrollIntoView({ behavior: "smooth", block: "start" });
-        }, 50);
-      }
-    }
-  } catch (e) {
-    contentEl.innerHTML =
-      `<p class="error">Не удалось загрузить «${item.file}»: ${e.message}</p>`;
-  }
-}
-
-/* =========================================================
-   СЛАГ ДЛЯ ID
-   ========================================================= */
-function slugify(text) {
-  return text.toString().toLowerCase()
-    .replace(/[^\wа-яё\s-]/gi, "")
-    .trim()
-    .replace(/\s+/g, "-");
-}
-
-/* =========================================================
-   ПРАВЫЙ TOC
-   ========================================================= */
-function buildToc(headings) {
-  tocEl.innerHTML = "";
-  headings.forEach(h => {
-    if (h.tagName === "H1") return; // H1 — заголовок страницы
-
-    const li = document.createElement("li");
-    const a  = document.createElement("a");
-    a.href = "#" + h.id;
-    a.textContent = h.textContent;
-    if (h.tagName === "H3") a.classList.add("level-3");
-
-    a.addEventListener("click", (e) => {
-      e.preventDefault();
-      h.scrollIntoView({ behavior: "smooth", block: "start" });
-    });
-
-    li.appendChild(a);
-    tocEl.appendChild(li);
-  });
-}
-
-/* =========================================================
-   SCROLLSPY — подсветка текущего заголовка
-   ========================================================= */
-let spyObserver = null;
-
-function initScrollSpy(headings) {
-  if (spyObserver) spyObserver.disconnect();
-
-  const tocLinks = tocEl.querySelectorAll("a");
-
-  spyObserver = new IntersectionObserver((entries) => {
-    entries.forEach(entry => {
-      if (entry.isIntersecting) {
-        const id = entry.target.id;
-        tocLinks.forEach(a => a.classList.remove("active"));
-        const active = tocEl.querySelector(`a[href="#${CSS.escape(id)}"]`);
-        if (active) {
-          active.classList.add("active");
-          active.scrollIntoView({ block: "nearest" });
+    try {
+        const response = await fetch(fullUrl);
+        if (!response.ok) {
+            throw new Error(`HTTP ${response.status}`);
         }
-      }
-    });
-  }, {
-    root: contentEl,
-    rootMargin: "0px 0px -70% 0px",
-    threshold: 0
-  });
 
-  headings.forEach(h => {
-    if (h.tagName !== "H1") spyObserver.observe(h);
-  });
+        let markdownText = await response.text();
+
+        // Подставляем полный URL репозитория для картинок из папки images/
+        markdownText = markdownText.replace(/\((\.?\/)?images\//g, `(${REPO_BASE_URL}images/`);
+        markdownText = markdownText.replace(/src=["'](\.?\/)?images\//g, `src="${REPO_BASE_URL}images/`);
+
+        // Отрисовка Markdown
+        if (typeof marked !== "undefined") {
+            contentContainer.innerHTML = marked.parse(markdownText);
+        } else {
+            contentContainer.innerHTML = `<pre>${escapeHtml(markdownText)}</pre>`;
+        }
+
+        buildTableOfContents(contentContainer);
+        updateActiveNode(cleanPath);
+    } catch (error) {
+        console.error("Ошибка загрузки:", fullUrl, error);
+        contentContainer.innerHTML = `<div class="error">
+            <b>Не удалось загрузить «${cleanPath}»:</b> ${error.message}<br>
+            <small>Адрес запроса: <a href="${fullUrl}" target="_blank">${fullUrl}</a></small>
+        </div>`;
+    }
 }
 
-/* =========================================================
-   СТАРТ
-   ========================================================= */
-buildTree(TREE, treeEl);
+// Построение дерева меню слева (под классы .tree, .node, .toggle из вашего CSS)
+function buildSidebarTree() {
+    const treeContainer = document.querySelector(".tree") || document.getElementById("menu");
+    if (!treeContainer) return;
+
+    treeContainer.innerHTML = "";
+
+    function renderItems(items, parentUl) {
+        items.forEach(item => {
+            const li = document.createElement("li");
+            const nodeDiv = document.createElement("div");
+            nodeDiv.className = item.children ? "node" : "node leaf";
+
+            const toggle = document.createElement("span");
+            toggle.className = "toggle open";
+            toggle.textContent = "▶";
+            nodeDiv.appendChild(toggle);
+
+            const label = document.createElement("span");
+            label.textContent = item.title;
+            nodeDiv.appendChild(label);
+
+            li.appendChild(nodeDiv);
+
+            if (item.children) {
+                const subUl = document.createElement("ul");
+                renderItems(item.children, subUl);
+                li.appendChild(subUl);
+
+                nodeDiv.addEventListener("click", () => {
+                    toggle.classList.toggle("open");
+                    subUl.classList.toggle("collapsed");
+                });
+            } else if (item.path) {
+                nodeDiv.dataset.path = item.path;
+                nodeDiv.addEventListener("click", () => loadDocument(item.path));
+            }
+
+            parentUl.appendChild(li);
+        });
+    }
+
+    renderItems(DOCS_TREE, treeContainer);
+}
+
+// Выделение активного пункта в дереве
+function updateActiveNode(activePath) {
+    document.querySelectorAll(".tree .node").forEach(node => {
+        node.classList.toggle("active", node.dataset.path === activePath);
+    });
+}
+
+// Генерация правого меню «На этой странице» (.toc)
+function buildTableOfContents(contentContainer) {
+    const tocList = document.querySelector(".toc ul");
+    if (!tocList) return;
+
+    tocList.innerHTML = "";
+    const headings = contentContainer.querySelectorAll("h2, h3");
+
+    headings.forEach((h, index) => {
+        if (!h.id) h.id = `section-${index}`;
+        const li = document.createElement("li");
+        const a = document.createElement("a");
+        a.href = `#${h.id}`;
+        a.textContent = h.textContent.replace(/\{#.*?\}/g, "").trim();
+        if (h.tagName === "H3") a.className = "level-3";
+
+        a.addEventListener("click", (e) => {
+            e.preventDefault();
+            h.scrollIntoView({ behavior: "smooth" });
+        });
+
+        li.appendChild(a);
+        tocList.appendChild(li);
+    });
+}
+
+function escapeHtml(text) {
+    return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+    buildSidebarTree();
+    loadDocument("documentation/PTS-HELP/1_intro.md");
+});
