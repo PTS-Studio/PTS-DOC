@@ -1,11 +1,9 @@
-// Собираем адрес по частям, чтобы он гарантированно вел на raw-файлы вашего репозитория
+// GITHUB ===================================================================================================
 const REPO_BASE_URL = [
-    "https://raw",
-    ".githubusercontent.com",
-    "/PTS-Studio/PTS-DOC/main/"
+    "https://raw",".githubusercontent.com","/PTS-Studio/PTS-DOC/main/"
 ].join("");
 
-// Структура дерева документации под ваши стили .tree из index.css
+// JSON =====================================================================================================
 const DOCS_TREE = [
     { title: "1. О системе", path: "documentation/PTS-HELP/1_intro.md" },
     { title: "2. Настройка", path: "documentation/PTS-HELP/2_customize.md" },
@@ -19,51 +17,50 @@ const DOCS_TREE = [
     { title: "4. Поддержка", path: "documentation/PTS-HELP/4_support.md" }
 ];
 
-// Загрузка Markdown-файла
+// ВЫГРУЗКА ДАННЫХ ==========================================================================================
 async function loadDocument(relativePath) {
     const contentContainer = document.querySelector(".content") || document.getElementById("content");
     const cleanPath = relativePath.replace(/^\/+/, "");
     const fullUrl = REPO_BASE_URL + cleanPath;
-
-    contentContainer.innerHTML = `<p class="empty">Загрузка...</p>`;
 
     try {
         const response = await fetch(fullUrl);
         if (!response.ok) {
             throw new Error(`HTTP ${response.status}`);
         }
-
         let markdownText = await response.text();
 
-        // Подставляем полный URL репозитория для картинок из папки images/
+        // ПОЛНЫЙ URL РЕПОЗИТОРИЯ images/
         markdownText = markdownText.replace(/\((\.?\/)?images\//g, `(${REPO_BASE_URL}images/`);
         markdownText = markdownText.replace(/src=["'](\.?\/)?images\//g, `src="${REPO_BASE_URL}images/`);
 
-        // Отрисовка Markdown
+        // ОТРИСОВКА .MD
         if (typeof marked !== "undefined") {
-            contentContainer.innerHTML = marked.parse(markdownText);
+            contentContainer.innerHTML = 
+            marked.parse(markdownText);
         } else {
-            contentContainer.innerHTML = `<pre>${escapeHtml(markdownText)}</pre>`;
+            contentContainer.innerHTML = 
+            `<pre>${escapeHtml(markdownText)}</pre>`;
         }
-
         buildTableOfContents(contentContainer);
         updateActiveNode(cleanPath);
+
+    // ОШИБКА ЗАГРУЗКИ
     } catch (error) {
-        console.error("Ошибка загрузки:", fullUrl, error);
-        contentContainer.innerHTML = `<div class="error">
+        contentContainer.innerHTML = 
+        `<div class="error">
             <b>Не удалось загрузить «${cleanPath}»:</b> ${error.message}<br>
             <small>Адрес запроса: <a href="${fullUrl}" target="_blank">${fullUrl}</a></small>
         </div>`;
     }
 }
 
-// Построение дерева меню слева (под классы .tree, .node, .toggle из вашего CSS)
+// ГЕНЕРАЦИЯ ДЕРЕВА МЕНЮ ====================================================================================
 function buildSidebarTree() {
     const treeContainer = document.querySelector(".tree") || document.getElementById("menu");
     if (!treeContainer) return;
 
     treeContainer.innerHTML = "";
-
     function renderItems(items, parentUl) {
         items.forEach(item => {
             const li = document.createElement("li");
@@ -94,26 +91,23 @@ function buildSidebarTree() {
                 nodeDiv.dataset.path = item.path;
                 nodeDiv.addEventListener("click", () => loadDocument(item.path));
             }
-
             parentUl.appendChild(li);
         });
     }
-
     renderItems(DOCS_TREE, treeContainer);
 }
 
-// Выделение активного пункта в дереве
+// ВЫБОР ЭЛЕМЕНТА В ЛЕВОМ МЕНЮ ==============================================================================
 function updateActiveNode(activePath) {
     document.querySelectorAll(".tree .node").forEach(node => {
         node.classList.toggle("active", node.dataset.path === activePath);
     });
 }
 
-// Генерация правого меню «На этой странице» (.toc)
+// ГЕНЕРАЦИЯ ПРАВОГО МЕНЮ ===================================================================================
 function buildTableOfContents(contentContainer) {
     const tocList = document.querySelector(".toc ul");
     if (!tocList) return;
-
     tocList.innerHTML = "";
     const headings = contentContainer.querySelectorAll("h2, h3");
 
@@ -121,15 +115,15 @@ function buildTableOfContents(contentContainer) {
         if (!h.id) h.id = `section-${index}`;
         const li = document.createElement("li");
         const a = document.createElement("a");
+
         a.href = `#${h.id}`;
         a.textContent = h.textContent.replace(/\{#.*?\}/g, "").trim();
-        if (h.tagName === "H3") a.className = "level-3";
 
+        if (h.tagName === "H3") a.className = "level-3";
         a.addEventListener("click", (e) => {
             e.preventDefault();
             h.scrollIntoView({ behavior: "smooth" });
         });
-
         li.appendChild(a);
         tocList.appendChild(li);
     });
