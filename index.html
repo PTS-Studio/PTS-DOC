@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HelpDesc — Документация</title>
+<link rel="stylesheet" href="index.css">
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+</head>
+<body>
+
+<nav class="sidebar">
+  <div class="sidebar__title">HelpDesc</div>
+  <h2 class="sidebar__subtitle">Содержание</h2>
+  <ul class="tree" id="tree"></ul>
+</nav>
+
+<div class="main">
+  <main class="content" id="content">
+    <p class="empty">Выберите раздел слева →</p>
+  </main>
+
+  <aside class="toc">
+    <h3 class="toc__title">На этой странице</h3>
+    <ul id="toc"></ul>
+  </aside>
+</div>
+
+<script src="index.js"></script>
+</body>
+</html>
